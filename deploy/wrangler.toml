@@ -1,0 +1,12 @@
+name = "vozsur-edge-worker"
+main = "cloudflare-worker.ts"
+compatibility_date = "2026-10-01"
+
+[vars]
+# URL pública del túnel cloudflared que apunta a tu VPS (sin barra final)
+ORIGIN_TUNNEL_URL = "https://origin-voz.tudominio.com"
+# Dominio permitido para CORS (opcional, ej: https://voz.tudominio.com)
+ALLOWED_ORIGIN = "https://voz.tudominio.com"
+
+# Opcional: si querés exigir un token Bearer en llamadas externas de tu call center a /api/*:
+# Ejecutá: npx wrangler secret put CALLCENTER_API_TOKEN

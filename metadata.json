@@ -1,0 +1,6 @@
+{
+  "name": "VozSur Studio",
+  "description": "Integración y laboratorio de voces femeninas argentinas y clonación de voz para pruebas de call center.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

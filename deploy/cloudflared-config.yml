@@ -1,0 +1,13 @@
+# Configuración para ejecutar cloudflared de forma nativa en tu VPS (systemd)
+# Guardá este archivo en /etc/cloudflared/config.yml en tu servidor
+
+tunnel: YOUR_TUNNEL_UUID
+credentials-file: /etc/cloudflared/YOUR_TUNNEL_UUID.json
+
+ingress:
+  - hostname: voz.tudominio.com
+    service: http://127.0.0.1:3000
+    originRequest:
+      noTLSVerify: false
+      connectTimeout: 30s
+  - service: http_status:404

@@ -1,0 +1,44 @@
+services:
+  vozsur-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: vozsur-studio
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+    volumes:
+      - vozsur_data:/app/data
+
+  chatterbox-tts:
+    build:
+      context: ./deploy/chatterbox
+      dockerfile: Dockerfile
+    container_name: vozsur-chatterbox
+    profiles:
+      - chatterbox
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    env_file:
+      - .env
+    environment:
+      - PORT=8000
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: vozsur-cloudflared
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      - vozsur-app
+
+volumes:
+  vozsur_data:
