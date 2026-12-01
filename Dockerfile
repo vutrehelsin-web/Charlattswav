@@ -3,10 +3,10 @@ FROM node:22-slim AS base
 WORKDIR /app
 
 COPY package.json package-lock.json* ./
-RUN if [ -f package-lock.json ]; then npm ci --legacy-peer-deps --no-audit --no-fund; else npm install --legacy-peer-deps --no-audit --no-fund; fi
+RUN NODE_ENV=development npm install --include=dev --include=optional --legacy-peer-deps --no-audit --no-fund
 
 COPY . .
-RUN npm run build
+RUN NODE_ENV=production NODE_OPTIONS="--max-old-space-size=1536" npm run build
 
 ENV NODE_ENV=production
 ENV PORT=3000
