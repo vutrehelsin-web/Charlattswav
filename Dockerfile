@@ -2,7 +2,7 @@ FROM node:22-slim AS base
 
 WORKDIR /app
 
-COPY package.json package-lock.json* ./
+COPY package.json ./
 RUN NODE_ENV=development npm install --include=dev --include=optional --legacy-peer-deps --no-audit --no-fund
 
 COPY . .
