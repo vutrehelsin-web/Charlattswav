@@ -26,6 +26,7 @@ import type {
   ChatterboxSettings,
   ContextScenarioId,
   DialogueLine,
+  ElevenLabsPresetSlot,
   ElevenLabsVoicePreset,
   ElevenLabsVoiceSettings,
   GeminiVoiceName,
@@ -63,8 +64,8 @@ interface StudioViewProps {
   engine: TtsEngine;
   onChangeEngine: (next: TtsEngine) => void;
   elevenLabsPresets: ElevenLabsVoicePreset[];
-  activeElevenLabsSlot: 1 | 2 | 3;
-  onSelectElevenLabsSlot: (slot: 1 | 2 | 3) => void;
+  activeElevenLabsSlot: ElevenLabsPresetSlot;
+  onSelectElevenLabsSlot: (slot: ElevenLabsPresetSlot) => void;
   elevenLabsSettings: ElevenLabsVoiceSettings;
   onChangeElevenLabsSettings: (next: ElevenLabsVoiceSettings) => void;
   elevenlabsConfigured: boolean;
@@ -636,7 +637,7 @@ export function StudioView({
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">
                 {elevenLabsPresets.map((preset) => {
                   const active = preset.slot === activeElevenLabsSlot;
                   return (

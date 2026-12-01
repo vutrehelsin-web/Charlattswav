@@ -4,6 +4,7 @@ import {
 } from '../data/catalog.ts';
 import type {
   ElevenLabsModelId,
+  ElevenLabsPresetSlot,
   ElevenLabsVoicePreset,
   PromptConfiguratorState,
 } from '../types/voice.ts';
@@ -99,12 +100,13 @@ export function saveElevenLabsPresets(
 
 export function loadActiveElevenLabsSlot(
   storage?: Pick<Storage, 'getItem'> | null
-): 1 | 2 | 3 {
+): ElevenLabsPresetSlot {
   if (!storage) return 1;
   try {
     const raw = storage.getItem(ELEVENLABS_ACTIVE_SLOT_KEY);
     if (raw === '2') return 2;
     if (raw === '3') return 3;
+    if (raw === '4') return 4;
     return 1;
   } catch {
     return 1;
@@ -112,7 +114,7 @@ export function loadActiveElevenLabsSlot(
 }
 
 export function saveActiveElevenLabsSlot(
-  slot: 1 | 2 | 3,
+  slot: ElevenLabsPresetSlot,
   storage?: Pick<Storage, 'setItem'> | null
 ): void {
   if (!storage) return;

@@ -720,6 +720,7 @@ async function startServer() {
           { id: 'valeria', name: 'Valeria · ElevenLabs', engine: 'elevenlabs', voiceId: '9oPKasc15pfAbMr7N6Gs' },
           { id: 'barbie', name: 'Barbie · ElevenLabs', engine: 'elevenlabs', voiceId: 'mPteaOsPT4FrQ0lJIVEm' },
           { id: 'navy', name: 'Navy · ElevenLabs', engine: 'elevenlabs', voiceId: '6IZ0Ae2RE8wd443OMsV2' },
+          { id: 'melisa', name: 'Melisa · ElevenLabs', engine: 'elevenlabs', voiceId: '4wDRKlxcHNOFO5kBvE81' },
           ...voices.map((v) => ({
             id: v.id,
             name: v.name,

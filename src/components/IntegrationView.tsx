@@ -184,6 +184,7 @@ Voice Map (pegá estas líneas en el cuadro "Voice Map" de SillyTavern):
 Valeria: valeria
 Barbie: barbie
 Navy: navy
+Melisa: melisa
 Julieta: julieta-misiones
 Valentina: valentina-ar
 Default: ${engine === 'elevenlabs' ? 'valeria' : engine === 'chatterbox' ? (chatterboxTargetVoice?.id ?? 'valentina-ar') : activeVoice?.id ?? 'valentina-ar'}`;

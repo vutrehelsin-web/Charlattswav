@@ -19,6 +19,7 @@ import {
   VOICE_INTENTIONS,
 } from './data/catalog';
 import type {
+  ElevenLabsPresetSlot,
   ElevenLabsVoicePreset,
   ElevenLabsVoiceSettings,
   GeneratedClip,
@@ -118,7 +119,7 @@ export default function App({ initialTheme }: AppProps) {
   const [elevenLabsPresets, setElevenLabsPresets] = useState<ElevenLabsVoicePreset[]>(() =>
     loadElevenLabsPresets(typeof window !== 'undefined' ? window.localStorage : null)
   );
-  const [activeElevenLabsSlot, setActiveElevenLabsSlot] = useState<1 | 2 | 3>(() =>
+  const [activeElevenLabsSlot, setActiveElevenLabsSlot] = useState<ElevenLabsPresetSlot>(() =>
     loadActiveElevenLabsSlot(typeof window !== 'undefined' ? window.localStorage : null)
   );
   const [elevenLabsSettings, setElevenLabsSettings] = useState<ElevenLabsVoiceSettings>(
@@ -187,7 +188,7 @@ export default function App({ initialTheme }: AppProps) {
     setElevenLabsSettings({ ...intention.elevenLabsDefaults });
   }
 
-  function handleSelectElevenLabsSlot(slot: 1 | 2 | 3) {
+  function handleSelectElevenLabsSlot(slot: ElevenLabsPresetSlot) {
     setActiveElevenLabsSlot(slot);
     saveActiveElevenLabsSlot(slot, typeof window !== 'undefined' ? window.localStorage : null);
   }

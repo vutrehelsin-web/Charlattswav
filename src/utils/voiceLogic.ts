@@ -18,6 +18,7 @@ import type {
   ContextScenarioId,
   DialogueLine,
   ElevenLabsModelId,
+  ElevenLabsPresetSlot,
   ElevenLabsVoicePreset,
   ElevenLabsVoiceSettings,
   GeminiVoiceName,
@@ -444,7 +445,7 @@ export interface ExportedVoiceConfig {
   };
   configuredPrompt?: string;
   elevenLabs?: {
-    presetSlot: 1 | 2 | 3;
+    presetSlot: ElevenLabsPresetSlot;
     presetLabel: string;
     voiceId: string;
     modelId: ElevenLabsModelId;
@@ -677,6 +678,7 @@ export function resolveSillyTavernVoice(
   const slot1 = DEFAULT_ELEVENLABS_PRESETS[0];
   const slot2 = DEFAULT_ELEVENLABS_PRESETS[1];
   const slot3 = DEFAULT_ELEVENLABS_PRESETS[2];
+  const slot4 = DEFAULT_ELEVENLABS_PRESETS[3];
 
   if (vLower === 'valeria' || vLower === 'preset-1' || vLower === 'preset1' || v === slot1.voiceId) {
     return {
@@ -700,6 +702,17 @@ export function resolveSillyTavernVoice(
       voiceId: slot3.voiceId,
       modelId: mLower.startsWith('eleven_') ? resolvedElModel : slot3.modelId,
       label: slot3.label,
+    };
+  }
+  if (
+    slot4 &&
+    (vLower === 'melisa' || vLower === 'preset-4' || vLower === 'preset4' || v === slot4.voiceId)
+  ) {
+    return {
+      engine: 'elevenlabs',
+      voiceId: slot4.voiceId,
+      modelId: mLower.startsWith('eleven_') ? resolvedElModel : slot4.modelId,
+      label: slot4.label,
     };
   }
 
@@ -748,6 +761,7 @@ export function buildSillyTavernVoiceMap(presets: ElevenLabsVoicePreset[]): stri
     `Valeria: ${presets[0]?.voiceId || 'valeria'}`,
     `Barbie: ${presets[1]?.voiceId || 'barbie'}`,
     `Navy: ${presets[2]?.voiceId || 'navy'}`,
+    `Melisa: ${presets[3]?.voiceId || DEFAULT_ELEVENLABS_PRESETS[3]?.voiceId || 'melisa'}`,
     'Julieta: julieta-misiones',
     'Valentina: valentina-ar',
     'Default: valeria',

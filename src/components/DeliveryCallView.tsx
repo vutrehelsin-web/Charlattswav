@@ -24,6 +24,7 @@ import type {
   ChatterboxEmotionId,
   ChatterboxMoodId,
   DeliveryScenarioId,
+  ElevenLabsPresetSlot,
   ElevenLabsVoicePreset,
   ElevenLabsVoiceSettings,
   GeneratedClip,
@@ -48,8 +49,8 @@ interface DeliveryCallViewProps {
   onChangeEngine: (next: TtsEngine) => void;
   activePreset: ElevenLabsVoicePreset;
   elevenLabsPresets: ElevenLabsVoicePreset[];
-  activeElevenLabsSlot: 1 | 2 | 3;
-  onSelectElevenLabsSlot: (slot: 1 | 2 | 3) => void;
+  activeElevenLabsSlot: ElevenLabsPresetSlot;
+  onSelectElevenLabsSlot: (slot: ElevenLabsPresetSlot) => void;
   elevenLabsSettings: ElevenLabsVoiceSettings;
   overrides: ProsodyOverrides;
   onClipGenerated: (clip: GeneratedClip) => void;
@@ -877,7 +878,9 @@ export function DeliveryCallView({
                 <select
                   id="call-elevenlabs-preset"
                   value={activeElevenLabsSlot}
-                  onChange={(e) => onSelectElevenLabsSlot(Number(e.target.value) as 1 | 2 | 3)}
+                  onChange={(e) =>
+                    onSelectElevenLabsSlot(Number(e.target.value) as ElevenLabsPresetSlot)
+                  }
                   className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:border-blue-600 focus:outline-none"
                 >
                   {elevenLabsPresets.map((p) => (

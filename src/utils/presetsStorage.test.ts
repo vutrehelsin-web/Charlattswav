@@ -33,17 +33,22 @@ function createMemoryStorage(): Storage {
   };
 }
 
-test('ElevenLabs 3 presets persist across saves and always return 3 slots', () => {
+test('ElevenLabs 4 presets persist across saves and always return 4 slots', () => {
   const storage = createMemoryStorage();
   const initial = loadElevenLabsPresets(storage);
-  assert.equal(initial.length, 3);
+  assert.equal(initial.length, 4);
   assert.deepEqual(
     initial.map((p) => p.slot),
-    [1, 2, 3]
+    [1, 2, 3, 4]
   );
   assert.deepEqual(
     initial.map((p) => p.voiceId),
-    ['9oPKasc15pfAbMr7N6Gs', 'mPteaOsPT4FrQ0lJIVEm', '6IZ0Ae2RE8wd443OMsV2']
+    [
+      '9oPKasc15pfAbMr7N6Gs',
+      'mPteaOsPT4FrQ0lJIVEm',
+      '6IZ0Ae2RE8wd443OMsV2',
+      '4wDRKlxcHNOFO5kBvE81',
+    ]
   );
 
   const updated = initial.map((p) =>
@@ -60,10 +65,11 @@ test('ElevenLabs 3 presets persist across saves and always return 3 slots', () =
   saveElevenLabsPresets(updated, storage);
 
   const reloaded = loadElevenLabsPresets(storage);
-  assert.equal(reloaded.length, 3);
+  assert.equal(reloaded.length, 4);
   assert.equal(reloaded[1].label, 'Preset 2 · Misiones QA');
   assert.equal(reloaded[1].voiceId, 'customVoiceId12345');
   assert.equal(reloaded[1].modelId, 'eleven_flash_v2_5');
+  assert.equal(reloaded[3].voiceId, '4wDRKlxcHNOFO5kBvE81');
 });
 
 test('Untouched legacy placeholder defaults migrate to Valeria, Barbie, and Navy', () => {
@@ -99,8 +105,8 @@ test('Untouched legacy placeholder defaults migrate to Valeria, Barbie, and Navy
 test('Active ElevenLabs preset slot persists properly', () => {
   const storage = createMemoryStorage();
   assert.equal(loadActiveElevenLabsSlot(storage), 1);
-  saveActiveElevenLabsSlot(3, storage);
-  assert.equal(loadActiveElevenLabsSlot(storage), 3);
+  saveActiveElevenLabsSlot(4, storage);
+  assert.equal(loadActiveElevenLabsSlot(storage), 4);
 });
 
 test('PromptConfiguratorState persists goal, rules, and customPrompt', () => {

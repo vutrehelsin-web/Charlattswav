@@ -332,6 +332,14 @@ test('resolveSillyTavernVoice maps Valeria/Barbie/Navy presets, custom IDs, and 
   assert.equal(navy.engine, 'elevenlabs');
   assert.equal(navy.voiceId, '6IZ0Ae2RE8wd443OMsV2');
 
+  const melisa = resolveSillyTavernVoice('melisa');
+  assert.equal(melisa.engine, 'elevenlabs');
+  assert.equal(melisa.voiceId, '4wDRKlxcHNOFO5kBvE81');
+
+  const melisaSlot = resolveSillyTavernVoice('preset-4');
+  assert.equal(melisaSlot.engine, 'elevenlabs');
+  assert.equal(melisaSlot.voiceId, '4wDRKlxcHNOFO5kBvE81');
+
   const julieta = resolveSillyTavernVoice('julieta-misiones');
   assert.equal(julieta.engine, 'gemini');
   assert.equal(julieta.voiceId, 'julieta-misiones');
@@ -365,10 +373,19 @@ test('resolveSillyTavernVoice maps Valeria/Barbie/Navy presets, custom IDs, and 
       notes: '',
       updatedAt: '',
     },
+    {
+      slot: 4,
+      label: 'Melisa',
+      voiceId: '4wDRKlxcHNOFO5kBvE81',
+      modelId: 'eleven_multilingual_v2',
+      notes: '',
+      updatedAt: '',
+    },
   ]);
   assert.match(voiceMap, /Valeria: 9oPKasc15pfAbMr7N6Gs/);
   assert.match(voiceMap, /Barbie: mPteaOsPT4FrQ0lJIVEm/);
   assert.match(voiceMap, /Navy: 6IZ0Ae2RE8wd443OMsV2/);
+  assert.match(voiceMap, /Melisa: 4wDRKlxcHNOFO5kBvE81/);
 });
 
 test('WAV-only profile helpers validate .wav files and derive clean profile names', () => {

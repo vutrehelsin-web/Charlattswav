@@ -18,6 +18,7 @@ import {
 import type {
   ElevenLabsAccountVoice,
   ElevenLabsModelId,
+  ElevenLabsPresetSlot,
   ElevenLabsVoicePreset,
   PromptConfiguratorState,
   ProsodyOverrides,
@@ -33,14 +34,14 @@ interface PromptsAndElevenLabsViewProps {
   overrides: ProsodyOverrides;
   onSelectIntention: (id: VoiceIntentionId) => void;
   elevenLabsPresets: ElevenLabsVoicePreset[];
-  activeSlot: 1 | 2 | 3;
-  onSelectActiveSlot: (slot: 1 | 2 | 3) => void;
+  activeSlot: ElevenLabsPresetSlot;
+  onSelectActiveSlot: (slot: ElevenLabsPresetSlot) => void;
   onSavePreset: (preset: ElevenLabsVoicePreset) => void;
   elevenlabsConfigured: boolean;
   promptState: PromptConfiguratorState;
   onChangePromptState: (next: PromptConfiguratorState) => void;
   onApplyConfiguredPrompt: (prompt: string, suggestedScript?: string) => void;
-  onActivateElevenLabsInStudio: (slot: 1 | 2 | 3) => void;
+  onActivateElevenLabsInStudio: (slot: ElevenLabsPresetSlot) => void;
 }
 
 export function PromptsAndElevenLabsView({
@@ -58,7 +59,7 @@ export function PromptsAndElevenLabsView({
   onApplyConfiguredPrompt,
   onActivateElevenLabsInStudio,
 }: PromptsAndElevenLabsViewProps) {
-  const [editingSlot, setEditingSlot] = useState<1 | 2 | 3>(activeSlot);
+  const [editingSlot, setEditingSlot] = useState<ElevenLabsPresetSlot>(activeSlot);
   const currentPreset =
     elevenLabsPresets.find((p) => p.slot === editingSlot) ?? elevenLabsPresets[0];
 
@@ -246,11 +247,11 @@ export function PromptsAndElevenLabsView({
               id="elevenlabs-presets-heading"
               className="text-lg font-semibold text-slate-900 dark:text-slate-100"
             >
-              Integración ElevenLabs · 3 Presets de ID de Voz
+              Integración ElevenLabs · 4 Presets de ID de Voz
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-              Guardá hasta 3 Voice IDs de ElevenLabs (voces clonadas o librería) para alternarlos
-              rápidamente en el Estudio de Voz.
+              Guardá hasta 4 Voice IDs de ElevenLabs (voces clonadas o librería) para alternarlos
+              rápidamente en el Estudio de Voz y en el Módulo de Llamadas.
             </p>
           </div>
 
@@ -275,8 +276,8 @@ export function PromptsAndElevenLabsView({
           </span>
         </div>
 
-        {/* 3 Saved Preset Slots */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        {/* Saved Preset Slots */}
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
           {elevenLabsPresets.map((preset) => {
             const isEditing = editingSlot === preset.slot;
             const isActive = activeSlot === preset.slot;
