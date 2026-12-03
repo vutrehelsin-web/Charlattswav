@@ -1,6 +1,8 @@
+import crypto from 'node:crypto';
 import type { ChatterboxSettings } from '../types/voice.ts';
 
 export type ChatterboxBackend = 'self_hosted' | 'replicate' | 'unconfigured';
+export type SelfHostedFlavor = 'chatterbox_tts_server' | 'vozsur_microservice';
 
 export interface ChatterboxStatus {
   configured: boolean;
@@ -8,6 +10,8 @@ export interface ChatterboxStatus {
   selfHostedConfigured: boolean;
   replicateConfigured: boolean;
 }
+
+const detectedFlavorCache = new Map<string, SelfHostedFlavor>();
 
 function getChatterboxUrl(): string | null {
   const raw = process.env.CHATTERBOX_API_URL?.trim();
@@ -48,6 +52,240 @@ export function isChatterboxConfigured(): boolean {
   return getChatterboxStatus().configured;
 }
 
+export function buildDeterministicReferenceFilename(
+  audioBuffer: Buffer,
+  mimeType = 'audio/wav'
+): string {
+  const hash = crypto.createHash('sha256').update(audioBuffer).digest('hex').slice(0, 12);
+  const ext = mimeType.toLowerCase().includes('mp3') || mimeType.toLowerCase().includes('mpeg')
+    ? 'mp3'
+    : 'wav';
+  return `vozsur-${hash}.${ext}`;
+}
+
+export function buildChatterboxServerTtsPayload(params: {
+  text: string;
+  referenceFilename?: string;
+  predefinedVoiceId?: string;
+  settings: ChatterboxSettings;
+}): Record<string, unknown> {
+  const useClone = Boolean(params.referenceFilename);
+  return {
+    text: params.text,
+    voice_mode: useClone ? 'clone' : 'predefined',
+    ...(useClone
+      ? { reference_audio_filename: params.referenceFilename }
+      : { predefined_voice_id: params.predefinedVoiceId || 'Gianna.wav' }),
+    output_format: 'wav',
+    split_text: true,
+    chunk_size: 120,
+    exaggeration: params.settings.exaggeration,
+    cfg_weight: params.settings.cfgWeight,
+    temperature: params.settings.temperature,
+    language: params.settings.language,
+    stream: false,
+    ...(params.settings.seed !== undefined && params.settings.seed > 0
+      ? { seed: params.settings.seed }
+      : {}),
+  };
+}
+
+export function validateAudioResponseBuffer(buf: Buffer, contentType: string | null): void {
+  const ct = (contentType || '').toLowerCase();
+  if (ct.includes('text/html') || buf.subarray(0, 15).toString('ascii').toLowerCase().includes('<!doctype')) {
+    throw Object.assign(
+      new Error(
+        'El servidor Chatterbox o su túnel devolvió una página HTML en lugar de audio (posible corte por tiempo límite en CPU o túnel caído).'
+      ),
+      { statusCode: 504, code: 'CHATTERBOX_HTML_RESPONSE' }
+    );
+  }
+  if (buf.byteLength < 64) {
+    throw Object.assign(new Error('El servidor Chatterbox devolvió un archivo de audio vacío.'), {
+      statusCode: 502,
+    });
+  }
+  const header = buf.subarray(0, 4).toString('ascii');
+  if (ct.includes('audio/wav') && header !== 'RIFF') {
+    throw Object.assign(new Error('El servidor Chatterbox no devolvió un audio WAV válido.'), {
+      statusCode: 502,
+    });
+  }
+}
+
+function buildSelfHostedHeaders(includeJsonContentType: boolean): Record<string, string> {
+  const token = process.env.CHATTERBOX_API_TOKEN?.trim();
+  const headers: Record<string, string> = {};
+  if (includeJsonContentType) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  return headers;
+}
+
+async function detectSelfHostedFlavor(baseUrl: string): Promise<SelfHostedFlavor> {
+  const cached = detectedFlavorCache.get(baseUrl);
+  if (cached) return cached;
+
+  try {
+    const res = await fetch(`${baseUrl}/api/model-info`, {
+      method: 'GET',
+      headers: buildSelfHostedHeaders(false),
+      signal: AbortSignal.timeout(8_000),
+    });
+
+    if (res.ok) {
+      const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+      if (data && ('loaded' in data || 'supports_multilingual' in data || 'class_name' in data)) {
+        detectedFlavorCache.set(baseUrl, 'chatterbox_tts_server');
+        return 'chatterbox_tts_server';
+      }
+    }
+
+    if (res.status === 404) {
+      detectedFlavorCache.set(baseUrl, 'vozsur_microservice');
+      return 'vozsur_microservice';
+    }
+
+    if (res.status === 524 || res.status === 502 || res.status === 503) {
+      throw Object.assign(
+        new Error(
+          `El túnel o servidor Chatterbox respondió HTTP ${res.status}. Verificá que tu PC esté encendida, el túnel activo y sin tareas colgadas.`
+        ),
+        { statusCode: 504, code: 'CHATTERBOX_TUNNEL_UNAVAILABLE' }
+      );
+    }
+  } catch (err) {
+    if (err instanceof DOMException && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+      throw Object.assign(
+        new Error(
+          'El servidor Chatterbox local no respondió a tiempo (/api/model-info). Si está procesando otra locución en CPU, esperá a que termine o reinicialo.'
+        ),
+        { statusCode: 504, code: 'CHATTERBOX_TIMEOUT' }
+      );
+    }
+    if (typeof err === 'object' && err !== null && 'statusCode' in err) {
+      throw err;
+    }
+  }
+
+  return 'vozsur_microservice';
+}
+
+async function ensureReferenceUploadedOnChatterboxServer(params: {
+  baseUrl: string;
+  audioBuffer: Buffer;
+  mimeType?: string;
+}): Promise<string> {
+  const filename = buildDeterministicReferenceFilename(params.audioBuffer, params.mimeType);
+  const authHeaders = buildSelfHostedHeaders(false);
+
+  const listRes = await fetch(`${params.baseUrl}/get_reference_files`, {
+    method: 'GET',
+    headers: authHeaders,
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (listRes.ok) {
+    const existing = (await listRes.json().catch(() => [])) as unknown;
+    if (Array.isArray(existing) && existing.includes(filename)) {
+      return filename;
+    }
+  }
+
+  const form = new FormData();
+  const mime = params.mimeType || 'audio/wav';
+  const blob = new Blob([new Uint8Array(params.audioBuffer)], { type: mime });
+  form.append('files', blob, filename);
+
+  const uploadRes = await fetch(`${params.baseUrl}/upload_reference`, {
+    method: 'POST',
+    headers: authHeaders,
+    body: form,
+    signal: AbortSignal.timeout(20_000),
+  });
+
+  if (!uploadRes.ok) {
+    const detail = await uploadRes.text().catch(() => '');
+    throw Object.assign(
+      new Error(
+        `No se pudo subir el audio de referencia al servidor Chatterbox (HTTP ${uploadRes.status}${detail ? `: ${detail.slice(0, 140)}` : ''}).`
+      ),
+      { statusCode: uploadRes.status >= 400 && uploadRes.status < 600 ? uploadRes.status : 502 }
+    );
+  }
+
+  return filename;
+}
+
+async function synthesizeViaChatterboxTtsServer(params: {
+  baseUrl: string;
+  text: string;
+  referenceAudioBuffer?: Buffer;
+  referenceMimeType?: string;
+  settings: ChatterboxSettings;
+}): Promise<Buffer> {
+  let referenceFilename: string | undefined;
+  if (params.referenceAudioBuffer) {
+    referenceFilename = await ensureReferenceUploadedOnChatterboxServer({
+      baseUrl: params.baseUrl,
+      audioBuffer: params.referenceAudioBuffer,
+      mimeType: params.referenceMimeType,
+    });
+  }
+
+  const payload = buildChatterboxServerTtsPayload({
+    text: params.text,
+    referenceFilename,
+    settings: params.settings,
+  });
+
+  let res: Response;
+  try {
+    res = await fetch(`${params.baseUrl}/tts`, {
+      method: 'POST',
+      headers: buildSelfHostedHeaders(true),
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(115_000),
+    });
+  } catch (err) {
+    if (err instanceof DOMException && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+      throw Object.assign(
+        new Error(
+          'Chatterbox superó el tiempo límite (115 s). En CPU a través de Cloudflare Tunnel, el modelo Multilingual suele exceder el timeout de 100 s; usá GPU CUDA o frases bien cortas.'
+        ),
+        { statusCode: 504, code: 'CHATTERBOX_TIMEOUT' }
+      );
+    }
+    throw err;
+  }
+
+  if (res.status === 524) {
+    throw Object.assign(
+      new Error(
+        'Cloudflare Tunnel cortó la respuesta con error 524 (más de 100 segundos generando el audio en tu PC). Si Chatterbox está corriendo en CPU, la generación demora demasiado para el túnel web.'
+      ),
+      { statusCode: 504, code: 'CHATTERBOX_CLOUDFLARE_524' }
+    );
+  }
+
+  if (!res.ok) {
+    const ct = res.headers.get('content-type') || '';
+    const errText = ct.includes('text/html') ? '' : await res.text().catch(() => '');
+    throw Object.assign(
+      new Error(
+        `El servidor Chatterbox devolvió HTTP ${res.status}${errText ? `: ${errText.slice(0, 180)}` : ''}`
+      ),
+      { statusCode: res.status >= 400 && res.status < 600 ? res.status : 502 }
+    );
+  }
+
+  const buf = Buffer.from(await res.arrayBuffer());
+  validateAudioResponseBuffer(buf, res.headers.get('content-type'));
+  return buf;
+}
+
 async function synthesizeViaSelfHosted(params: {
   baseUrl: string;
   text: string;
@@ -56,14 +294,12 @@ async function synthesizeViaSelfHosted(params: {
   voiceName: string;
   settings: ChatterboxSettings;
 }): Promise<Buffer> {
-  const token = process.env.CHATTERBOX_API_TOKEN?.trim();
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-  };
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
+  const flavor = await detectSelfHostedFlavor(params.baseUrl);
+  if (flavor === 'chatterbox_tts_server') {
+    return synthesizeViaChatterboxTtsServer(params);
   }
 
+  const headers = buildSelfHostedHeaders(true);
   const payload = {
     text: params.text,
     input: params.text,
@@ -90,6 +326,16 @@ async function synthesizeViaSelfHosted(params: {
   });
 
   if (res.status === 404) {
+    const checkServer = await fetch(`${params.baseUrl}/api/model-info`, {
+      method: 'GET',
+      headers: buildSelfHostedHeaders(false),
+      signal: AbortSignal.timeout(6_000),
+    }).catch(() => null);
+    if (checkServer?.ok) {
+      detectedFlavorCache.set(params.baseUrl, 'chatterbox_tts_server');
+      return synthesizeViaChatterboxTtsServer(params);
+    }
+
     res = await fetch(`${params.baseUrl}/v1/audio/speech`, {
       method: 'POST',
       headers,
@@ -98,8 +344,18 @@ async function synthesizeViaSelfHosted(params: {
     });
   }
 
+  if (res.status === 524) {
+    throw Object.assign(
+      new Error(
+        'Cloudflare Tunnel cortó la respuesta con error 524 (>100 s). Si Chatterbox corre en CPU en tu PC, tarda demasiado para responder por túnel.'
+      ),
+      { statusCode: 504, code: 'CHATTERBOX_CLOUDFLARE_524' }
+    );
+  }
+
   if (!res.ok) {
-    const errText = await res.text().catch(() => '');
+    const ct = res.headers.get('content-type') || '';
+    const errText = ct.includes('text/html') ? '' : await res.text().catch(() => '');
     throw Object.assign(
       new Error(
         `El servicio Chatterbox devolvió HTTP ${res.status}${errText ? `: ${errText.slice(0, 180)}` : ''}`
@@ -110,9 +366,7 @@ async function synthesizeViaSelfHosted(params: {
 
   const arr = await res.arrayBuffer();
   const buf = Buffer.from(arr);
-  if (buf.byteLength < 64) {
-    throw new Error('El servidor Chatterbox devolvió un archivo de audio vacío.');
-  }
+  validateAudioResponseBuffer(buf, res.headers.get('content-type'));
   return buf;
 }
 
