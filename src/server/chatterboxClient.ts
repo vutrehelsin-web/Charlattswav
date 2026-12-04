@@ -13,7 +13,7 @@ export interface ChatterboxStatus {
 
 const detectedFlavorCache = new Map<string, SelfHostedFlavor>();
 
-function getChatterboxUrl(): string | null {
+export function getChatterboxUrl(): string | null {
   const raw = process.env.CHATTERBOX_API_URL?.trim();
   if (!raw || raw.includes('YOUR_CHATTERBOX')) return null;
   try {

@@ -24,6 +24,7 @@ import {
   isChatterboxConfigured,
   synthesizeChatterboxSpeech,
 } from './src/server/chatterboxClient.ts';
+import { checkAllServicesHealth } from './src/server/servicesHealth.ts';
 import {
   addClonedVoice,
   findVoiceById,
@@ -151,6 +152,16 @@ async function startServer() {
       chatterboxConfigured: chatterbox.configured,
       chatterboxBackend: chatterbox.backend,
     });
+  });
+
+  app.get('/api/health/services', async (_req, res) => {
+    try {
+      const report = await checkAllServicesHealth();
+      return res.status(200).json(report);
+    } catch (err) {
+      console.error('[GET /api/health/services]', err);
+      return res.status(500).json({ ok: false, error: 'No se pudo verificar el estado de los servicios.' });
+    }
   });
 
   app.get('/api/voices', async (_req, res) => {
