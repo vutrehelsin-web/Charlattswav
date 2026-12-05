@@ -40,6 +40,9 @@ import {
 } from '../utils/deliveryCallLogic';
 import { fetchApiJson } from '../utils/safeFetch';
 import { computeChatterboxSettingsFromProfile } from '../utils/voiceLogic';
+import { LiveElevenLabsAgentPanel } from './LiveElevenLabsAgentPanel';
+
+type DeliveryCallMode = 'live_agent' | 'simulator';
 
 interface DeliveryCallViewProps {
   voices: VoiceProfile[];
@@ -137,6 +140,7 @@ export function DeliveryCallView({
   elevenlabsConfigured,
   chatterboxConfigured,
 }: DeliveryCallViewProps) {
+  const [callMode, setCallMode] = useState<DeliveryCallMode>('live_agent');
   const [scenarioId, setScenarioId] = useState<DeliveryScenarioId>(
     DELIVERY_CALL_SCENARIOS[0].id
   );
@@ -623,28 +627,70 @@ export function DeliveryCallView({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-            Simulador de Llamadas · Soporte Delivery en Producción
+            Llamada Delivery · Soporte en Producción
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            Probá el desenvolvimiento en vivo de la operadora frente a reclamos reales de pedidos,
-            demoras, faltantes y entregas en puerta.
+            Hablá en tiempo real con tu agente de ElevenLabs o probá el simulador turno a turno.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setSoundAlerts((prev) => !prev)}
-          aria-pressed={soundAlerts}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors self-start sm:self-auto whitespace-nowrap shrink-0"
-        >
-          {soundAlerts ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-          <span>{soundAlerts ? 'Tono de llamada activo' : 'Tono silenciado'}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 self-start lg:self-auto">
+          <div
+            className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg"
+            role="tablist"
+            aria-label="Modo de llamada delivery"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={callMode === 'live_agent'}
+              onClick={() => setCallMode('live_agent')}
+              className={`min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                callMode === 'live_agent'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+              }`}
+            >
+              Agente en Vivo (ElevenLabs)
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={callMode === 'simulator'}
+              onClick={() => setCallMode('simulator')}
+              className={`min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                callMode === 'simulator'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+              }`}
+            >
+              Simulador TTS
+            </button>
+          </div>
+
+          {callMode === 'simulator' && (
+            <button
+              type="button"
+              onClick={() => setSoundAlerts((prev) => !prev)}
+              aria-pressed={soundAlerts}
+              className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+            >
+              {soundAlerts ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+              <span>{soundAlerts ? 'Tono de llamada activo' : 'Tono silenciado'}</span>
+            </button>
+          )}
+        </div>
       </div>
 
+      {callMode === 'live_agent' ? (
+        <LiveElevenLabsAgentPanel
+          scenario={scenario}
+          onSelectScenario={handleScenarioChange}
+        />
+      ) : (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left 4 cols: Softphone, Case Selector, Order Details & Operator Voice */}
         <div className="lg:col-span-4 space-y-5">
@@ -1382,6 +1428,7 @@ export function DeliveryCallView({
           </section>
         </div>
       </div>
+      )}
     </div>
   );
 }

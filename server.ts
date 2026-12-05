@@ -13,8 +13,11 @@ import {
   synthesizeSingleSpeech,
 } from './src/server/geminiClient.ts';
 import {
+  DEFAULT_ELEVENLABS_AGENT_ID,
+  getConvaiSignedUrl,
   isElevenLabsConfigured,
   listElevenLabsAccountVoices,
+  normalizeElevenLabsAgentId,
   normalizeElevenLabsModel,
   normalizeElevenLabsSettings,
   synthesizeElevenLabsSpeech,
@@ -657,6 +660,37 @@ async function startServer() {
       const msg = err instanceof Error ? err.message : 'Error al consultar ElevenLabs.';
       console.error('[GET /api/elevenlabs/voices]', err);
       return res.status(status >= 400 ? status : 500).json({ configured: true, error: msg, voices: [] });
+    }
+  });
+
+  app.get('/api/elevenlabs/convai/signed-url', async (req, res) => {
+    try {
+      const requestedAgentId =
+        typeof req.query.agentId === 'string' && req.query.agentId.trim()
+          ? req.query.agentId
+          : typeof req.query.agent_id === 'string' && req.query.agent_id.trim()
+            ? req.query.agent_id
+            : process.env.ELEVENLABS_AGENT_ID?.trim() || DEFAULT_ELEVENLABS_AGENT_ID;
+
+      const normalized = normalizeElevenLabsAgentId(requestedAgentId);
+      if (!normalized) {
+        return res.status(400).json({
+          ok: false,
+          error: 'El Agent ID de ElevenLabs debe comenzar con "agent_".',
+        });
+      }
+
+      const result = await getConvaiSignedUrl(normalized);
+      return res.json(result);
+    } catch (err) {
+      const status =
+        typeof err === 'object' && err !== null && 'statusCode' in err
+          ? Number((err as { statusCode?: unknown }).statusCode)
+          : 500;
+      const msg =
+        err instanceof Error ? err.message : 'Error al generar acceso al agente de ElevenLabs.';
+      console.error('[GET /api/elevenlabs/convai/signed-url]', err);
+      return res.status(status >= 400 ? status : 500).json({ ok: false, error: msg });
     }
   });
 

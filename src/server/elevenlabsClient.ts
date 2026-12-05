@@ -171,3 +171,88 @@ export async function listElevenLabsAccountVoices(): Promise<ElevenLabsAccountVo
       previewUrl: v.preview_url,
     }));
 }
+
+export const DEFAULT_ELEVENLABS_AGENT_ID = 'agent_3701m91zqcmde6w90mdfx47r22x3';
+
+export function normalizeElevenLabsAgentId(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!/^agent_[a-zA-Z0-9_-]{6,80}$/.test(trimmed)) return null;
+  return trimmed;
+}
+
+export async function getConvaiSignedUrl(agentId: string): Promise<{
+  ok: true;
+  agentId: string;
+  signedUrl: string | null;
+  fallbackToPublicAgent: boolean;
+  reason?: string;
+}> {
+  const cleanAgentId = normalizeElevenLabsAgentId(agentId);
+  if (!cleanAgentId) {
+    throw Object.assign(
+      new Error('El Agent ID de ElevenLabs no es válido (debe empezar con "agent_").'),
+      { statusCode: 400, code: 'INVALID_AGENT_ID' }
+    );
+  }
+
+  const apiKey = getConfiguredElevenLabsApiKey();
+  if (!apiKey) {
+    return {
+      ok: true,
+      agentId: cleanAgentId,
+      signedUrl: null,
+      fallbackToPublicAgent: true,
+      reason: 'missing_api_key',
+    };
+  }
+
+  const url = `${ELEVENLABS_BASE_URL}/convai/conversation/get-signed-url?agent_id=${encodeURIComponent(cleanAgentId)}`;
+  const res = await fetch(url, {
+    method: 'GET',
+    headers: {
+      'xi-api-key': apiKey,
+      Accept: 'application/json',
+    },
+  });
+
+  if (res.status === 401 || res.status === 403) {
+    return {
+      ok: true,
+      agentId: cleanAgentId,
+      signedUrl: null,
+      fallbackToPublicAgent: true,
+      reason: 'missing_convai_permission',
+    };
+  }
+
+  if (res.status === 404) {
+    throw Object.assign(
+      new Error(`No se encontró el agente "${cleanAgentId}" en ElevenLabs.`),
+      { statusCode: 404, code: 'ELEVENLABS_AGENT_NOT_FOUND' }
+    );
+  }
+
+  if (!res.ok) {
+    return {
+      ok: true,
+      agentId: cleanAgentId,
+      signedUrl: null,
+      fallbackToPublicAgent: true,
+      reason: `http_${res.status}`,
+    };
+  }
+
+  const data = (await res.json()) as { signed_url?: string };
+  const signedUrl = typeof data.signed_url === 'string' && data.signed_url.trim()
+    ? data.signed_url.trim()
+    : null;
+
+  return {
+    ok: true,
+    agentId: cleanAgentId,
+    signedUrl,
+    fallbackToPublicAgent: !signedUrl,
+  };
+}
+
