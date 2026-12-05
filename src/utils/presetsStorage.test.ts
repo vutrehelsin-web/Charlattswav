@@ -33,13 +33,13 @@ function createMemoryStorage(): Storage {
   };
 }
 
-test('ElevenLabs 4 presets persist across saves and always return 4 slots', () => {
+test('ElevenLabs 5 presets persist across saves and always return 5 slots including Cami', () => {
   const storage = createMemoryStorage();
   const initial = loadElevenLabsPresets(storage);
-  assert.equal(initial.length, 4);
+  assert.equal(initial.length, 5);
   assert.deepEqual(
     initial.map((p) => p.slot),
-    [1, 2, 3, 4]
+    [1, 2, 3, 4, 5]
   );
   assert.deepEqual(
     initial.map((p) => p.voiceId),
@@ -48,6 +48,7 @@ test('ElevenLabs 4 presets persist across saves and always return 4 slots', () =
       'mPteaOsPT4FrQ0lJIVEm',
       '6IZ0Ae2RE8wd443OMsV2',
       '4wDRKlxcHNOFO5kBvE81',
+      'IJwM6jaXXaJ834MtUle6',
     ]
   );
 
@@ -65,11 +66,12 @@ test('ElevenLabs 4 presets persist across saves and always return 4 slots', () =
   saveElevenLabsPresets(updated, storage);
 
   const reloaded = loadElevenLabsPresets(storage);
-  assert.equal(reloaded.length, 4);
+  assert.equal(reloaded.length, 5);
   assert.equal(reloaded[1].label, 'Preset 2 · Misiones QA');
   assert.equal(reloaded[1].voiceId, 'customVoiceId12345');
   assert.equal(reloaded[1].modelId, 'eleven_flash_v2_5');
   assert.equal(reloaded[3].voiceId, '4wDRKlxcHNOFO5kBvE81');
+  assert.equal(reloaded[4].voiceId, 'IJwM6jaXXaJ834MtUle6');
 });
 
 test('Untouched legacy placeholder defaults migrate to Valeria, Barbie, and Navy', () => {
@@ -100,6 +102,7 @@ test('Untouched legacy placeholder defaults migrate to Valeria, Barbie, and Navy
   assert.equal(migrated[0].label, 'Valeria · ElevenLabs');
   assert.equal(migrated[1].voiceId, 'userCustomVoice1234');
   assert.equal(migrated[2].voiceId, '6IZ0Ae2RE8wd443OMsV2');
+  assert.equal(migrated[4].voiceId, 'IJwM6jaXXaJ834MtUle6');
 });
 
 test('Active ElevenLabs preset slot persists properly', () => {
@@ -107,6 +110,8 @@ test('Active ElevenLabs preset slot persists properly', () => {
   assert.equal(loadActiveElevenLabsSlot(storage), 1);
   saveActiveElevenLabsSlot(4, storage);
   assert.equal(loadActiveElevenLabsSlot(storage), 4);
+  saveActiveElevenLabsSlot(5, storage);
+  assert.equal(loadActiveElevenLabsSlot(storage), 5);
 });
 
 test('PromptConfiguratorState persists goal, rules, and customPrompt', () => {

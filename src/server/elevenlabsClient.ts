@@ -13,16 +13,21 @@ const ALLOWED_MODELS: ReadonlySet<string> = new Set([
   'eleven_turbo_v2_5',
 ]);
 
+export function getConfiguredElevenLabsApiKey(): string | null {
+  const key = (process.env.ELEVENLABS_API_KEY || process.env.elevenlabs_api_key)?.trim();
+  if (!key) return null;
+  if (key === 'MY_ELEVENLABS_API_KEY' || key.includes('YOUR_ELEVENLABS')) return null;
+  if (key.length < 12) return null;
+  return key;
+}
+
 export function isElevenLabsConfigured(): boolean {
-  const key = process.env.ELEVENLABS_API_KEY?.trim();
-  if (!key) return false;
-  if (key === 'MY_ELEVENLABS_API_KEY' || key.includes('YOUR_ELEVENLABS')) return false;
-  return key.length >= 12;
+  return Boolean(getConfiguredElevenLabsApiKey());
 }
 
 function getElevenLabsApiKey(): string {
-  const key = process.env.ELEVENLABS_API_KEY?.trim();
-  if (!isElevenLabsConfigured() || !key) {
+  const key = getConfiguredElevenLabsApiKey();
+  if (!key) {
     throw Object.assign(
       new Error(
         'Falta configurar ELEVENLABS_API_KEY en el servidor (.env o variables de entorno en Render/VPS).'

@@ -125,6 +125,19 @@ function buildSelfHostedHeaders(includeJsonContentType: boolean): Record<string,
   return headers;
 }
 
+function buildUnreachableSelfHostedError(err: unknown): Error & { statusCode: number; code: string } {
+  const causeMsg =
+    err instanceof Error && typeof (err as { cause?: { code?: unknown } }).cause?.code === 'string'
+      ? ` (${String((err as { cause?: { code?: unknown } }).cause?.code)})`
+      : '';
+  return Object.assign(
+    new Error(
+      `No se pudo conectar al servidor Chatterbox (CHATTERBOX_API_URL)${causeMsg}. El túnel de tu PC/Colab está apagado o la URL venció. Si querés usar Replicate, borrá CHATTERBOX_API_URL en Render y dejá solo REPLICATE_API_TOKEN.`
+    ),
+    { statusCode: 502, code: 'CHATTERBOX_UNREACHABLE' }
+  );
+}
+
 async function detectSelfHostedFlavor(baseUrl: string): Promise<SelfHostedFlavor> {
   const cached = detectedFlavorCache.get(baseUrl);
   if (cached) return cached;
@@ -152,7 +165,7 @@ async function detectSelfHostedFlavor(baseUrl: string): Promise<SelfHostedFlavor
     if (res.status === 524 || res.status === 502 || res.status === 503) {
       throw Object.assign(
         new Error(
-          `El túnel o servidor Chatterbox respondió HTTP ${res.status}. Verificá que tu PC esté encendida, el túnel activo y sin tareas colgadas.`
+          `El túnel o servidor Chatterbox respondió HTTP ${res.status}. Verificá que tu PC/Colab esté encendido, el túnel activo y sin tareas colgadas.`
         ),
         { statusCode: 504, code: 'CHATTERBOX_TUNNEL_UNAVAILABLE' }
       );
@@ -161,7 +174,7 @@ async function detectSelfHostedFlavor(baseUrl: string): Promise<SelfHostedFlavor
     if (err instanceof DOMException && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
       throw Object.assign(
         new Error(
-          'El servidor Chatterbox local no respondió a tiempo (/api/model-info). Si está procesando otra locución en CPU, esperá a que termine o reinicialo.'
+          'El servidor Chatterbox no respondió a tiempo (/api/model-info). Si está procesando otra locución en CPU, esperá a que termine o reinicialo.'
         ),
         { statusCode: 504, code: 'CHATTERBOX_TIMEOUT' }
       );
@@ -169,6 +182,7 @@ async function detectSelfHostedFlavor(baseUrl: string): Promise<SelfHostedFlavor
     if (typeof err === 'object' && err !== null && 'statusCode' in err) {
       throw err;
     }
+    throw buildUnreachableSelfHostedError(err);
   }
 
   return 'vozsur_microservice';
@@ -258,7 +272,7 @@ async function synthesizeViaChatterboxTtsServer(params: {
         { statusCode: 504, code: 'CHATTERBOX_TIMEOUT' }
       );
     }
-    throw err;
+    throw buildUnreachableSelfHostedError(err);
   }
 
   if (res.status === 524) {
@@ -318,30 +332,44 @@ async function synthesizeViaSelfHosted(params: {
       : {}),
   };
 
-  let res = await fetch(`${params.baseUrl}/speech`, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(120_000),
-  });
-
-  if (res.status === 404) {
-    const checkServer = await fetch(`${params.baseUrl}/api/model-info`, {
-      method: 'GET',
-      headers: buildSelfHostedHeaders(false),
-      signal: AbortSignal.timeout(6_000),
-    }).catch(() => null);
-    if (checkServer?.ok) {
-      detectedFlavorCache.set(params.baseUrl, 'chatterbox_tts_server');
-      return synthesizeViaChatterboxTtsServer(params);
-    }
-
-    res = await fetch(`${params.baseUrl}/v1/audio/speech`, {
+  let res: Response;
+  try {
+    res = await fetch(`${params.baseUrl}/speech`, {
       method: 'POST',
       headers,
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(120_000),
     });
+
+    if (res.status === 404) {
+      const checkServer = await fetch(`${params.baseUrl}/api/model-info`, {
+        method: 'GET',
+        headers: buildSelfHostedHeaders(false),
+        signal: AbortSignal.timeout(6_000),
+      }).catch(() => null);
+      if (checkServer?.ok) {
+        detectedFlavorCache.set(params.baseUrl, 'chatterbox_tts_server');
+        return synthesizeViaChatterboxTtsServer(params);
+      }
+
+      res = await fetch(`${params.baseUrl}/v1/audio/speech`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(120_000),
+      });
+    }
+  } catch (err) {
+    if (err instanceof DOMException && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+      throw Object.assign(
+        new Error('Chatterbox superó el tiempo límite (120 s) al generar el audio.'),
+        { statusCode: 504, code: 'CHATTERBOX_TIMEOUT' }
+      );
+    }
+    if (typeof err === 'object' && err !== null && 'statusCode' in err) {
+      throw err;
+    }
+    throw buildUnreachableSelfHostedError(err);
   }
 
   if (res.status === 524) {

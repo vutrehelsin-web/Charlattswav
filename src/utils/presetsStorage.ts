@@ -107,6 +107,7 @@ export function loadActiveElevenLabsSlot(
     if (raw === '2') return 2;
     if (raw === '3') return 3;
     if (raw === '4') return 4;
+    if (raw === '5') return 5;
     return 1;
   } catch {
     return 1;

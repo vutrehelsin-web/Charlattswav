@@ -1,6 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import { getChatterboxStatus, getChatterboxUrl } from './chatterboxClient.ts';
-import { isElevenLabsConfigured } from './elevenlabsClient.ts';
+import { getConfiguredElevenLabsApiKey } from './elevenlabsClient.ts';
 
 export interface ServiceProbeResult {
   configured: boolean;
@@ -100,7 +100,8 @@ export async function probeGeminiHealth(): Promise<ServiceProbeResult> {
 }
 
 export async function probeElevenLabsHealth(): Promise<ServiceProbeResult> {
-  if (!isElevenLabsConfigured()) {
+  const apiKey = getConfiguredElevenLabsApiKey();
+  if (!apiKey) {
     return {
       configured: false,
       ok: false,
@@ -110,7 +111,6 @@ export async function probeElevenLabsHealth(): Promise<ServiceProbeResult> {
     };
   }
 
-  const apiKey = process.env.ELEVENLABS_API_KEY!.trim();
   const startedAt = Date.now();
 
   try {

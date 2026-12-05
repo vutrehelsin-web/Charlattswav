@@ -75,6 +75,17 @@ export async function fetchApiJson<T = Record<string, unknown>>(
   if (!headers.has('Accept')) {
     headers.set('Accept', 'application/json');
   }
-  const res = await fetch(input, { ...init, headers });
-  return parseApiJsonResponse<T>(res);
+  try {
+    const res = await fetch(input, { ...init, headers });
+    return parseApiJsonResponse<T>(res);
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : '';
+    return {
+      ok: false,
+      status: 0,
+      data: null,
+      code: 'NETWORK_ERROR',
+      error: `Error de conexión con el servidor (fetch)${detail ? `: ${detail}` : ''}. Verificá que el backend esté activo o probá con un .wav más liviano.`,
+    };
+  }
 }

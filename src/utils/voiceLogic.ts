@@ -679,6 +679,7 @@ export function resolveSillyTavernVoice(
   const slot2 = DEFAULT_ELEVENLABS_PRESETS[1];
   const slot3 = DEFAULT_ELEVENLABS_PRESETS[2];
   const slot4 = DEFAULT_ELEVENLABS_PRESETS[3];
+  const slot5 = DEFAULT_ELEVENLABS_PRESETS[4];
 
   if (vLower === 'valeria' || vLower === 'preset-1' || vLower === 'preset1' || v === slot1.voiceId) {
     return {
@@ -713,6 +714,17 @@ export function resolveSillyTavernVoice(
       voiceId: slot4.voiceId,
       modelId: mLower.startsWith('eleven_') ? resolvedElModel : slot4.modelId,
       label: slot4.label,
+    };
+  }
+  if (
+    slot5 &&
+    (vLower === 'cami' || vLower === 'preset-5' || vLower === 'preset5' || v === slot5.voiceId)
+  ) {
+    return {
+      engine: 'elevenlabs',
+      voiceId: slot5.voiceId,
+      modelId: mLower.startsWith('eleven_') ? resolvedElModel : slot5.modelId,
+      label: slot5.label,
     };
   }
 
@@ -762,6 +774,7 @@ export function buildSillyTavernVoiceMap(presets: ElevenLabsVoicePreset[]): stri
     `Barbie: ${presets[1]?.voiceId || 'barbie'}`,
     `Navy: ${presets[2]?.voiceId || 'navy'}`,
     `Melisa: ${presets[3]?.voiceId || DEFAULT_ELEVENLABS_PRESETS[3]?.voiceId || 'melisa'}`,
+    `Cami: ${presets[4]?.voiceId || DEFAULT_ELEVENLABS_PRESETS[4]?.voiceId || 'cami'}`,
     'Julieta: julieta-misiones',
     'Valentina: valentina-ar',
     'Default: valeria',

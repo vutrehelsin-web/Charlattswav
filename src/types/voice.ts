@@ -117,7 +117,7 @@ export interface ElevenLabsVoiceSettings {
   useSpeakerBoost: boolean;
 }
 
-export type ElevenLabsPresetSlot = 1 | 2 | 3 | 4;
+export type ElevenLabsPresetSlot = 1 | 2 | 3 | 4 | 5;
 
 export interface ElevenLabsVoicePreset {
   slot: ElevenLabsPresetSlot;

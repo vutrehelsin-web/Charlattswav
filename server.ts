@@ -26,6 +26,15 @@ import {
 } from './src/server/chatterboxClient.ts';
 import { checkAllServicesHealth } from './src/server/servicesHealth.ts';
 import {
+  applyCouponToOrder,
+  findOperationalOrder,
+  formatOrderForTool,
+  issueRefundForOrder,
+  listAvailableOrderCodes,
+  notifyCourierForOrder,
+  releaseOrderWithPriority,
+} from './src/server/deliveryTools.ts';
+import {
   addClonedVoice,
   findVoiceById,
   isSupabaseConfigured,
@@ -136,6 +145,22 @@ function verifySillyTavernToken(req: express.Request): boolean {
   return crypto.timingSafeEqual(a, b);
 }
 
+function verifyElevenLabsToolSecret(req: express.Request): boolean {
+  const expected = process.env.ELEVENLABS_TOOL_SECRET?.trim();
+  if (!expected) return true;
+
+  const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
+  const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const secretHeader =
+    typeof req.headers['x-tool-secret'] === 'string' ? req.headers['x-tool-secret'].trim() : '';
+  const candidate = bearerToken || secretHeader;
+  if (!candidate) return false;
+
+  const a = crypto.createHash('sha256').update(candidate).digest();
+  const b = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
 async function startServer() {
   const app = express();
   app.set('trust proxy', true);
@@ -162,6 +187,100 @@ async function startServer() {
       console.error('[GET /api/health/services]', err);
       return res.status(500).json({ ok: false, error: 'No se pudo verificar el estado de los servicios.' });
     }
+  });
+
+  app.get('/api/delivery/pedido/:orderCode', (req, res) => {
+    if (!verifyElevenLabsToolSecret(req)) {
+      return res.status(401).json({ ok: false, error: 'Secret inválido (ELEVENLABS_TOOL_SECRET).' });
+    }
+    const order = findOperationalOrder(req.params.orderCode);
+    if (!order) {
+      return res.status(404).json({
+        ok: false,
+        error: `Orden no encontrada. Códigos disponibles de prueba: ${listAvailableOrderCodes().join(', ')}.`,
+      });
+    }
+    return res.json({ ok: true, order: formatOrderForTool(order) });
+  });
+
+  app.post('/api/delivery/pedido', (req, res) => {
+    if (!verifyElevenLabsToolSecret(req)) {
+      return res.status(401).json({ ok: false, error: 'Secret inválido (ELEVENLABS_TOOL_SECRET).' });
+    }
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const order = findOperationalOrder(body.order_code ?? body.orderCode);
+    if (!order) {
+      return res.status(404).json({
+        ok: false,
+        error: `Orden no encontrada. Códigos disponibles de prueba: ${listAvailableOrderCodes().join(', ')}.`,
+      });
+    }
+    return res.json({ ok: true, order: formatOrderForTool(order) });
+  });
+
+  app.post('/api/delivery/cupon', (req, res) => {
+    if (!verifyElevenLabsToolSecret(req)) {
+      return res.status(401).json({ ok: false, error: 'Secret inválido (ELEVENLABS_TOOL_SECRET).' });
+    }
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const result = applyCouponToOrder({
+      orderCode: body.order_code ?? body.orderCode,
+      amountArs: body.amount_ars ?? body.amountArs,
+      reason: body.reason,
+    });
+    if (!result.ok) {
+      return res.status(result.status).json({ ok: false, error: result.error });
+    }
+    return res.status(result.status).json(result.data);
+  });
+
+  app.post('/api/delivery/reintegro', (req, res) => {
+    if (!verifyElevenLabsToolSecret(req)) {
+      return res.status(401).json({ ok: false, error: 'Secret inválido (ELEVENLABS_TOOL_SECRET).' });
+    }
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const result = issueRefundForOrder({
+      orderCode: body.order_code ?? body.orderCode,
+      scope: body.scope,
+      amountArs: body.amount_ars ?? body.amountArs,
+      reason: body.reason,
+    });
+    if (!result.ok) {
+      return res.status(result.status).json({ ok: false, error: result.error });
+    }
+    return res.status(result.status).json(result.data);
+  });
+
+  app.post('/api/delivery/repartidor', (req, res) => {
+    if (!verifyElevenLabsToolSecret(req)) {
+      return res.status(401).json({ ok: false, error: 'Secret inválido (ELEVENLABS_TOOL_SECRET).' });
+    }
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const result = notifyCourierForOrder({
+      orderCode: body.order_code ?? body.orderCode,
+      updatedAddress: body.updated_address ?? body.updatedAddress,
+      deliveryNote: body.delivery_note ?? body.deliveryNote,
+      cashChangeFor: body.cash_change_for ?? body.cashChangeFor,
+    });
+    if (!result.ok) {
+      return res.status(result.status).json({ ok: false, error: result.error });
+    }
+    return res.status(result.status).json(result.data);
+  });
+
+  app.post('/api/delivery/liberar', (req, res) => {
+    if (!verifyElevenLabsToolSecret(req)) {
+      return res.status(401).json({ ok: false, error: 'Secret inválido (ELEVENLABS_TOOL_SECRET).' });
+    }
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const result = releaseOrderWithPriority({
+      orderCode: body.order_code ?? body.orderCode,
+      reason: body.reason,
+    });
+    if (!result.ok) {
+      return res.status(result.status).json({ ok: false, error: result.error });
+    }
+    return res.status(result.status).json(result.data);
   });
 
   app.get('/api/voices', async (_req, res) => {
@@ -732,6 +851,7 @@ async function startServer() {
           { id: 'barbie', name: 'Barbie · ElevenLabs', engine: 'elevenlabs', voiceId: 'mPteaOsPT4FrQ0lJIVEm' },
           { id: 'navy', name: 'Navy · ElevenLabs', engine: 'elevenlabs', voiceId: '6IZ0Ae2RE8wd443OMsV2' },
           { id: 'melisa', name: 'Melisa · ElevenLabs', engine: 'elevenlabs', voiceId: '4wDRKlxcHNOFO5kBvE81' },
+          { id: 'cami', name: 'Cami · ElevenLabs', engine: 'elevenlabs', voiceId: 'IJwM6jaXXaJ834MtUle6' },
           ...voices.map((v) => ({
             id: v.id,
             name: v.name,

@@ -331,6 +331,14 @@ export const DEFAULT_ELEVENLABS_PRESETS: ElevenLabsVoicePreset[] = [
     notes: 'Preset 4 · Operadora de call center Melisa para atención y soporte delivery.',
     updatedAt: '2026-12-01T00:00:00.000Z',
   },
+  {
+    slot: 5,
+    label: 'Cami · ElevenLabs',
+    voiceId: 'IJwM6jaXXaJ834MtUle6',
+    modelId: 'eleven_multilingual_v2',
+    notes: 'Preset 5 · Voz Cami configurada en ElevenLabs para atención y pruebas.',
+    updatedAt: '2026-12-04T00:00:00.000Z',
+  },
 ];
 
 export const PROMPT_NEED_SCENARIOS: Array<{
