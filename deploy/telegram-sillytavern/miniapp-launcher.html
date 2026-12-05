@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>SillyTavern · Telegram Mini App</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+      :root {
+        --bg: var(--tg-theme-bg-color, #0f172a);
+        --surface: var(--tg-theme-secondary-bg-color, #1e293b);
+        --text: var(--tg-theme-text-color, #f8fafc);
+        --hint: var(--tg-theme-hint-color, #94a3b8);
+        --accent: var(--tg-theme-button-color, #2563eb);
+        --accent-text: var(--tg-theme-button-text-color, #ffffff);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      }
+
+      .shell {
+        min-height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+
+      .card {
+        width: 100%;
+        max-width: 440px;
+        background: var(--surface);
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        border-radius: 16px;
+        padding: 20px;
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-size: 18px;
+        font-weight: 600;
+      }
+
+      p {
+        margin: 0 0 14px;
+        font-size: 14px;
+        line-height: 1.45;
+        color: var(--hint);
+      }
+
+      label {
+        display: block;
+        font-size: 12px;
+        font-weight: 600;
+        margin-bottom: 6px;
+      }
+
+      input {
+        width: 100%;
+        min-height: 44px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        background: var(--bg);
+        color: var(--text);
+        font-size: 14px;
+        margin-bottom: 12px;
+      }
+
+      button {
+        width: 100%;
+        min-height: 46px;
+        border: 0;
+        border-radius: 10px;
+        background: var(--accent);
+        color: var(--accent-text);
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      button.secondary {
+        margin-top: 8px;
+        background: transparent;
+        color: var(--hint);
+        border: 1px solid rgba(148, 163, 184, 0.3);
+      }
+
+      .error {
+        margin-bottom: 12px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: rgba(220, 38, 38, 0.16);
+        border: 1px solid rgba(220, 38, 38, 0.4);
+        color: #fecaca;
+        font-size: 13px;
+        display: none;
+      }
+
+      iframe {
+        display: none;
+        border: 0;
+        width: 100%;
+        height: 100vh;
+        height: 100dvh;
+      }
+
+      .meta {
+        margin-top: 12px;
+        font-size: 12px;
+        color: var(--hint);
+        word-break: break-all;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="launcher-shell" class="shell">
+      <section class="card">
+        <h1>SillyTavern en Telegram</h1>
+        <p id="status-copy">
+          Preparando el entorno de Mini App y expandiendo la pantalla completa...
+        </p>
+
+        <div id="error-box" class="error" role="alert"></div>
+
+        <form id="config-form" style="display: none">
+          <label for="st-url-input">URL HTTPS de tu SillyTavern</label>
+          <input
+            id="st-url-input"
+            type="url"
+            required
+            placeholder="https://st.tudominio.com"
+            autocomplete="url"
+          />
+          <button type="submit">Guardar y Abrir SillyTavern</button>
+          <button type="button" id="reset-btn" class="secondary" style="display: none">
+            Borrar URL guardada
+          </button>
+        </form>
+
+        <div id="direct-actions" style="display: none">
+          <button type="button" id="open-now-btn">Abrir SillyTavern ahora</button>
+          <button type="button" id="change-url-btn" class="secondary">Cambiar URL</button>
+        </div>
+
+        <p id="user-meta" class="meta"></p>
+      </section>
+    </main>
+
+    <iframe
+      id="st-frame"
+      title="SillyTavern"
+      allow="microphone; autoplay; clipboard-read; clipboard-write"
+    ></iframe>
+
+    <script>
+      (function () {
+        // 1) Pegá acá tu URL pública HTTPS de SillyTavern (ej. de Cloudflare Tunnel o tu VPS):
+        var DEFAULT_SILLYTAVERN_URL = '';
+
+        // 2) Opcional: restringí acceso a ciertos IDs numéricos de Telegram (ej. [123456789]).
+        //    Dejá [] para permitir cualquier usuario de Telegram.
+        var ALLOWED_TELEGRAM_USER_IDS = [];
+
+        // 3) 'redirect' (recomendado: cookies, login y audio funcionan mejor en iOS/Android)
+        //    o 'iframe' (mantiene el shell de Mini App alrededor).
+        var LAUNCH_MODE = 'redirect';
+
+        var STORAGE_KEY = 'st_telegram_miniapp_url';
+        var tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+
+        if (tg) {
+          tg.ready();
+          tg.expand();
+          if (typeof tg.disableVerticalSwipes === 'function') {
+            tg.disableVerticalSwipes();
+          }
+          if (typeof tg.requestFullscreen === 'function') {
+            try {
+              tg.requestFullscreen();
+            } catch (_) {}
+          }
+        }
+
+        var shellEl = document.getElementById('launcher-shell');
+        var statusEl = document.getElementById('status-copy');
+        var errorEl = document.getElementById('error-box');
+        var formEl = document.getElementById('config-form');
+        var inputEl = document.getElementById('st-url-input');
+        var resetBtn = document.getElementById('reset-btn');
+        var directEl = document.getElementById('direct-actions');
+        var openBtn = document.getElementById('open-now-btn');
+        var changeUrlBtn = document.getElementById('change-url-btn');
+        var frameEl = document.getElementById('st-frame');
+        var userMetaEl = document.getElementById('user-meta');
+
+        function showError(msg) {
+          errorEl.textContent = msg;
+          errorEl.style.display = 'block';
+        }
+
+        function clearError() {
+          errorEl.textContent = '';
+          errorEl.style.display = 'none';
+        }
+
+        function validateHttpsUrl(raw) {
+          if (!raw || typeof raw !== 'string') return null;
+          var trimmed = raw.trim();
+          if (!trimmed) return null;
+          try {
+            var parsed = new URL(trimmed);
+            if (parsed.protocol !== 'https:') return null;
+            return parsed.toString();
+          } catch (_) {
+            return null;
+          }
+        }
+
+        var tgUser =
+          tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user : null;
+
+        if (tgUser && tgUser.id) {
+          userMetaEl.textContent =
+            'Usuario Telegram: ' +
+            (tgUser.first_name || '') +
+            ' (ID: ' +
+            tgUser.id +
+            ')';
+        }
+
+        if (
+          ALLOWED_TELEGRAM_USER_IDS.length > 0 &&
+          (!tgUser || ALLOWED_TELEGRAM_USER_IDS.indexOf(Number(tgUser.id)) === -1)
+        ) {
+          statusEl.textContent = 'Acceso restringido.';
+          showError(
+            'Tu usuario de Telegram no está autorizado en ALLOWED_TELEGRAM_USER_IDS.'
+          );
+          return;
+        }
+
+        var params = new URLSearchParams(window.location.search);
+        var queryUrl = validateHttpsUrl(params.get('url'));
+        var savedUrl = '';
+        try {
+          savedUrl = validateHttpsUrl(window.localStorage.getItem(STORAGE_KEY)) || '';
+        } catch (_) {}
+
+        var configuredUrl =
+          queryUrl || validateHttpsUrl(DEFAULT_SILLYTAVERN_URL) || savedUrl;
+
+        function launchSillyTavern(targetUrl) {
+          clearError();
+          if (LAUNCH_MODE === 'iframe') {
+            shellEl.style.display = 'none';
+            frameEl.style.display = 'block';
+            frameEl.src = targetUrl;
+            return;
+          }
+          statusEl.textContent = 'Abriendo SillyTavern...';
+          directEl.style.display = 'block';
+          window.location.replace(targetUrl);
+        }
+
+        if (configuredUrl) {
+          launchSillyTavern(configuredUrl);
+        } else {
+          statusEl.textContent =
+            'Pegá la dirección HTTPS pública de tu SillyTavern (por ejemplo, de Cloudflare Tunnel o tu VPS). Telegram Mini Apps exige HTTPS.';
+          formEl.style.display = 'block';
+          if (savedUrl) {
+            inputEl.value = savedUrl;
+            resetBtn.style.display = 'block';
+          }
+        }
+
+        formEl.addEventListener('submit', function (ev) {
+          ev.preventDefault();
+          var valid = validateHttpsUrl(inputEl.value);
+          if (!valid) {
+            showError(
+              'La URL debe empezar con https:// (ejemplo: https://mi-st.trycloudflare.com).'
+            );
+            return;
+          }
+          try {
+            window.localStorage.setItem(STORAGE_KEY, valid);
+          } catch (_) {}
+          launchSillyTavern(valid);
+        });
+
+        resetBtn.addEventListener('click', function () {
+          try {
+            window.localStorage.removeItem(STORAGE_KEY);
+          } catch (_) {}
+          inputEl.value = '';
+          resetBtn.style.display = 'none';
+          clearError();
+        });
+
+        openBtn.addEventListener('click', function () {
+          if (configuredUrl) launchSillyTavern(configuredUrl);
+        });
+
+        changeUrlBtn.addEventListener('click', function () {
+          directEl.style.display = 'none';
+          formEl.style.display = 'block';
+          inputEl.value = configuredUrl || '';
+          resetBtn.style.display = savedUrl ? 'block' : 'none';
+        });
+      })();
+    </script>
+  </body>
+</html>

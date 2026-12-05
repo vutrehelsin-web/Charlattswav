@@ -1,0 +1,42 @@
+services:
+  sillytavern:
+    image: ghcr.io/sillytavern/sillytavern:latest
+    container_name: sillytavern-miniapp
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - st_config:/home/node/app/config
+      - st_data:/home/node/app/data
+      - st_plugins:/home/node/app/plugins
+      - st_extensions:/home/node/app/public/scripts/extensions/third-party
+
+  cloudflared-st:
+    image: cloudflare/cloudflared:latest
+    container_name: sillytavern-cloudflared
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://sillytavern:8000
+    depends_on:
+      - sillytavern
+
+  telegram-miniapp-bot:
+    image: node:22-alpine
+    container_name: sillytavern-telegram-bot
+    restart: unless-stopped
+    working_dir: /app
+    volumes:
+      - ./sillytavern-miniapp-bot.mjs:/app/sillytavern-miniapp-bot.mjs:ro
+    environment:
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
+      - SILLYTAVERN_URL=${SILLYTAVERN_URL}
+      - ALLOWED_TELEGRAM_USER_IDS=${ALLOWED_TELEGRAM_USER_IDS:-}
+      - MENU_BUTTON_TEXT=${MENU_BUTTON_TEXT:-Abrir SillyTavern}
+    command: node /app/sillytavern-miniapp-bot.mjs
+    depends_on:
+      - sillytavern
+
+volumes:
+  st_config:
+  st_data:
+  st_plugins:
+  st_extensions:

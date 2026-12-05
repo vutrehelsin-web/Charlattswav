@@ -1,0 +1,26 @@
+# Fragmento recomendado para el archivo config.yaml de tu SillyTavern
+# (ubicado normalmente en SillyTavern/config.yaml o /home/node/app/config/config.yaml).
+# Evita bloqueos de IP/Host cuando se abre desde Cloudflare Tunnel + Telegram WebView.
+
+listen: true
+port: 8000
+
+# Desactivá la lista blanca de IPs locales si entrás desde el celular vía túnel HTTPS,
+# pero ACTIVÁ basicAuthMode o enableUserAccounts para proteger tu instancia con usuario y clave:
+whitelistMode: false
+enableUserAccounts: true
+basicAuthMode: true
+basicAuthUser:
+  username: "tu_usuario"
+  password: "CambiaEstaClaveSegura123"
+
+# Necesario cuando el túnel/proxy reverso termina TLS (HTTPS -> HTTP interno):
+hostWhitelist:
+  enabled: false
+
+# Desactivá SSL directo en SillyTavern porque Cloudflare Tunnel ya entrega HTTPS válido:
+ssl:
+  enabled: false
+
+# Opcional: habilita solicitudes OpenAI-compatible como VozSur TTS (/v1/audio/speech)
+enableCorsProxy: true
